@@ -18,7 +18,7 @@
   #ui.folded #uiHead { margin-bottom:-4px; }
   .row { display:flex; flex-wrap:wrap; gap:6px; }
   .hint { font-size:12px; opacity:.8; margin-top:8px; }
-  body.grade #play { display:none; }
+  body.film #side, body.film #modes, body.film #zoom { display:none !important; }
 
   /* переключатель режимов */
   #modes { position:fixed; top:12px; left:50%; transform:translateX(-50%); background:rgba(40,20,100,.85); color:#fff; border-radius:14px; padding:6px; display:flex; flex-direction:column; gap:6px; align-items:center; max-width:calc(100vw - 16px); box-sizing:border-box; }
@@ -29,7 +29,9 @@
   #chips { display:none; flex-direction:column; gap:4px; }
   body.grade #chips { display:flex; }
   .crow { display:flex; align-items:center; gap:4px; }
-  .crow span { font-size:12px; opacity:.85; width:58px; }
+  .crow .sb { width:70px; text-align:left; font-size:12px; padding:4px 6px; background:transparent; border-color:transparent; }
+  .crow .sb:hover { background:rgba(255,255,255,.12); }
+  .crow .sb.on { background:#ff7e00; border-color:#ff7e00; }
   .crow button { min-width:34px; padding:4px 6px; border-radius:8px; }
 
   /* панель сведений */
@@ -79,12 +81,20 @@
     .seg button { flex:1; }
     #chips { flex-direction:row; overflow-x:auto; gap:10px; scrollbar-width:none; }
     #chips::-webkit-scrollbar { display:none; }
-    .crow span { width:auto; margin-right:2px; }
+    .crow .sb { width:auto; }
     .crow button { min-width:38px; padding:7px 6px; }
     #side { left:8px; right:8px; width:auto; top:auto; bottom:8px; max-height:44vh; }
     #side.folded { max-height:none; }
     #sideBody h2 { font-size:18px; }
     body.grade #ui { display:none; }
+  }
+  /* телефон горизонтально: панель справа во всю высоту, подсказки свёрнуты */
+  @media (max-height: 500px) and (min-width: 761px) {
+    #side { width:300px; right:8px; top:8px !important; bottom:8px; }
+    #side.folded { bottom:auto; }
+    #modes { top:8px; }
+    body.grade #ui { display:none; }
+    #sideBody h2 { font-size:17px; }
   }
   body.clean #ui, body.clean #modes, body.clean #side, body.clean #zoom { display:none !important; }
 </style>
@@ -103,7 +113,7 @@
     <button id="lab" class="on">Подписи</button>
     <button id="reset">Общий вид</button>
   </div>
-  <div class="hint"><span class="desk">Мышь: тянуть — вращать, Shift + тянуть — сдвигать, колесо — ближе/дальше, щелчок по точке — её связи. Esc — на уровень выше. Пробел — фильм, H — скрыть панели.</span><span class="touch">Один палец — вращать. Два пальца — приблизить, отдалить и сдвинуть. Касание точки — её тема и связи.</span></div>
+  <div class="hint"><span class="desk">«Фильм» на общей карте — полёт по всей карте, в режиме «По классам» — по классам. Мышь: тянуть — вращать, Shift + тянуть — сдвигать, колесо — ближе/дальше, щелчок по точке — её связи. Esc — на уровень выше. Пробел — фильм, H — скрыть панели.</span><span class="touch">Один палец — вращать. Два пальца — приблизить, отдалить и сдвинуть. Касание точки — её тема и связи.</span></div>
   </div>
 </div>
 <div id="side"><div id="sideHead"><div id="crumbs"></div><button id="sideFold" title="Свернуть">–</button><button id="sideX" title="Закрыть">×</button></div><div id="sideBody"></div></div>
@@ -189,7 +199,7 @@ const GS = {};
 function buildGrade(gk) {
   if (GS[gk]) return GS[gk];
   const g = GR[gk];
-  const Nl = [[0, 0, 0, 0.075, "#3c218c"]], names = [g.g + " класс"], KIND = [0], REF = [-1];
+  const Nl = [[0, 0, 0, 0.075, "#3c218c"]], names = [g.g + " класс"], KIND = [0], REF = [gk];
   const locS = new Map(), loc = new Map();
   for (const k of gradeSecs[gk]) { const s = SEC[k]; locS.set(k, Nl.length); Nl.push([s[5][0], s[5][1], s[5][2], s[7], s[6]]); names.push(s[0]); KIND.push(1); REF.push(k); }
   CG.forEach((c, i) => { if (c[0] === gk) { loc.set(i, Nl.length); Nl.push([c[4], c[5], c[6], c[7], SEC[c[1]][6]]); names.push(D.names[i]); KIND.push(2); REF.push(i); } });
@@ -198,13 +208,54 @@ function buildGrade(gk) {
   loc.forEach((li, i) => El.push([li, locS.get(CG[i][1]), null, null, SEC[CG[i][1]][6], "s"]));
   D.edges.forEach(([a, b, , , , tp]) => { if (loc.has(a) && loc.has(b)) { const la = loc.get(a), lb = loc.get(b), c = curve(Nl[la], Nl[lb]); El.push([la, lb, c[0], c[1], Nl[la][4], tp]); } });
   // подписи: класс, разделы, понятия (по важности)
-  const Ll = [[0, `${g.subj}\n${g.g} класс`, 0.06, 0]];
+  const Ll = [[0, `${g.g} класс\n${g.subj.toLowerCase()}`, 0.06, 0]];
   for (const k of gradeSecs[gk]) Ll.push([locS.get(k), wrap(SEC[k][0], 24, 3), SEC[k][3] >= 0 ? 0.04 : 0.048, 1]);
   const cl = []; loc.forEach((li, i) => cl.push([li, D.names[i], 0.018 + Nl[li][3] * 0.45, 2]));
   cl.sort((p, q) => q[2] - p[2]); Ll.push(...cl);
   return GS[gk] = { N: Nl, E: El, L: Ll, NAMES: names, KIND, REF, loc, locS, gk };
 }
 
+const SUBJS = ["История", "Физика"];
+const subjGrades = subj => GR.map((g, k) => k).filter(k => GR[k].subj === subj).sort((a, b) => GR[a].g - GR[b].g);
+const subjCols = n => (VWt || W) / (VHt || H) < 1.1 ? Math.min(n, 3) : n;
+const SST = {};
+function subjStats(subj) {
+  if (SST[subj]) return SST[subj];
+  const gks = subjGrades(subj), pos = new Map(gks.map((k, j) => [k, j])), back = gks.map(() => 0);
+  let cross = 0;
+  D.edges.forEach(([a, b]) => { const ga = CG[a][0], gb = CG[b][0]; if (ga < 0 || gb < 0 || ga === gb || !pos.has(ga) || !pos.has(gb)) return; cross++; back[Math.max(pos.get(ga), pos.get(gb))]++; });
+  return SST[subj] = { gks, cross, back, hours: gks.reduce((s, k) => s + GR[k].hours, 0), nc: gks.reduce((s, k) => s + GR[k].nc, 0), inner: gks.reduce((s, k) => s + GR[k].inner, 0) };
+}
+const SS = {};
+function buildSubject(subj) {
+  const gks = subjGrades(subj), cols = subjCols(gks.length), key = subj + cols;
+  if (SS[key]) return SS[key];
+  const sc = 0.5, step = 1.38, rows = Math.ceil(gks.length / cols);
+  const Nl = [], names = [], KIND = [], REF = [], El = [], Ll = [], loc = new Map(), locS = new Map();
+  gks.forEach((gk, j) => {
+    const g = buildGrade(gk), r = Math.floor(j / cols), c = j % cols, inRow = Math.min(cols, gks.length - r * cols);
+    const ox = (c - (inRow - 1) / 2) * step, oy = -(r - (rows - 1) / 2) * step * 1.08, base = Nl.length;
+    let rad = 0;
+    g.N.forEach((n, i) => {
+      const kd = g.KIND[i];
+      Nl.push([n[0] * sc + ox, n[1] * sc + oy, n[2] * sc, n[3] * (kd === 0 ? 0.85 : kd === 1 ? 0.7 : 0.75), n[4]]);
+      names.push(g.NAMES[i]); KIND.push(kd); REF.push(g.REF[i]);
+      if (kd === 2) loc.set(g.REF[i], base + i); if (kd === 1) locS.set(g.REF[i], base + i);
+      rad = Math.max(rad, Math.hypot(n[0], n[1]) * sc);
+    });
+    g.E.forEach(e => { const a = base + e[0], b = base + e[1], cv2 = e[2] ? curve(Nl[a], Nl[b]) : [null, null]; El.push([a, b, cv2[0], cv2[1], e[4], e[5]]); });
+    Ll.push([base, `${GR[gk].g} класс\n${num(GR[gk].nc, "понятие", "понятия", "понятий")}`, 0.05, 0, -rad - 0.04]);
+    g.L.forEach(l => { if (l[3] === 1) Ll.push([base + l[0], l[1], 0.05 * sc * 1.6, 2]); });
+    g.L.forEach(l => { if (l[3] === 2) Ll.push([base + l[0], l[1], l[2] * sc * 1.3, 2]); });
+  });
+  // связи между классами
+  D.edges.forEach(([a, b, , , , tp]) => {
+    if (!loc.has(a) || !loc.has(b) || CG[a][0] === CG[b][0]) return;
+    const la = loc.get(a), lb = loc.get(b), cv2 = curve(Nl[la], Nl[lb]);
+    El.push([la, lb, cv2[0], cv2[1], Nl[la][4], tp, 1]);
+  });
+  return SS[key] = { N: Nl, E: El, L: Ll, NAMES: names, KIND, REF, loc, locS, gk: "S" + key, subj, cols };
+}
 const isPhys = i => D.nodes[i][0] > 1.0;
 const cen = f => { let s = [0, 0, 0], n = 0; for (let i = 0; i < D.nodes.length; i++) if (f(i)) { s[0] += D.nodes[i][0]; s[1] += D.nodes[i][1]; s[2] += D.nodes[i][2]; n++; } return s.map(v => v / n); };
 const HIST = cen(i => !isPhys(i)), PHYS = cen(i => isPhys(i));
@@ -321,7 +372,7 @@ function frame(t, cinematic) {
     const isH = hub >= 0 && tp !== "s" && (a === hub || b === hub);
     if (isH) { hubEdges.push(k); continue; }
     const inF = hub < 0 && FOCUS && nb.has(a) && nb.has(b);
-    const al = (tp === "s" ? 0.22 : 0.38) * Math.min(fog(za), fog(zb)) * (inF ? 1 : 1 - 0.8 * hl);
+    const al = (tp === "s" ? 0.22 : E[k][6] ? 0.2 : 0.38) * Math.min(fog(za), fog(zb)) * (inF ? 1 : 1 - 0.8 * hl);
     if (al < 0.01) continue;
     ctx.globalAlpha = al; ctx.strokeStyle = col; ctx.lineWidth = tp === "s" ? lw * 0.8 : lw;
     edgePath(k, p); ctx.stroke();
@@ -399,12 +450,13 @@ function frame(t, cinematic) {
       ctx.font = `500 ${Math.round(UH * 0.02)}px ${FONT}`; ctx.fillStyle = "#4a4560";
       ctx.strokeText(tl, tx, by + UH * 0.042); ctx.fillText(tl, tx, by + UH * 0.042);
       const n = adj[hub].length, w = plural(n, "связь", "связи", "связей");
-      const txt = SC === GEN ? `${n} ${w} с другими понятиями` : `${n} ${w} с понятиями этого класса`;
+      const txt = SC === GEN || SC.subj ? `${n} ${w} с другими понятиями` : `${n} ${w} с понятиями этого класса`;
       ctx.font = `500 ${Math.round(UH * 0.019)}px ${FONT}`; ctx.fillStyle = "#7a7398";
       ctx.strokeText(txt, tx, by + UH * 0.07); ctx.fillText(txt, tx, by + UH * 0.07);
     }
   }
   if (cinematic) overlays(t);
+  else if (gfilm) filmOverlay();
   drawLogo(cinematic);
   if (DEBUG) { ctx.globalAlpha = 1; ctx.font = `600 13px ${FONT}`; ctx.textAlign = 'left'; ctx.fillStyle = '#000'; ctx.fillText(`dpr ${devicePixelRatio} css ${W}x${H} buf ${cv.width}x${cv.height} dev ${devW}x${devH} vv ${window.visualViewport ? visualViewport.width.toFixed(1)+'x'+visualViewport.height.toFixed(1)+' s'+visualViewport.scale.toFixed(2) : '-'}`, 10, H - 10); }
 }
@@ -413,7 +465,7 @@ function gradeLabels(nb, hub, hl, fog) {
   const placed = [];
   const list = L.map(l => [l, nb.size && !nb.has(l[0]) ? 1 : 0]).sort((p, q) => p[1] - q[1] || p[0][3] - q[0][3] || q[0][2] - p[0][2]);
   ctx.textAlign = "center"; ctx.lineJoin = "round";
-  for (const [[i, txt, h, kind], out] of list) {
+  for (const [[i, txt, h, kind, dy], out] of list) {
     const zc = P[i * 3 + 2]; if (zc < NEAR) continue;
     if (hub >= 0 && kind === 2 && nb.has(i)) continue;
     if (out && kind === 2 && hl > 0.5) continue;
@@ -422,18 +474,21 @@ function gradeLabels(nb, hub, hl, fog) {
     if (kind === 0) fs = Math.min(24, Math.max(14, fs0));
     else if (kind === 1) fs = Math.min(18, Math.max(11.5, fs0));
     else { if (inFoc) fs = Math.min(16, Math.max(11, fs0)); else { if (fs0 < 10.5) continue; fs = Math.min(16, fs0); al = sm(10.5, 15, fs0); } }
-    const x = P[i * 3]; if (x < -100 || x > W + 100) continue;
-    const lines = txt.split("\n"); ctx.font = `${kind < 2 ? 700 : 600} ${fs}px ${FONT}`;
-    const w = Math.max(...lines.map(s => ctx.measureText(s).width)), lh = fs * 1.15, hh = lines.length * lh;
-    const y0 = P[i * 3 + 1] - nodeR(i, zc) - 3 - hh;
+    if (P[i * 3] < -100 || P[i * 3] > W + 100) continue;
+    const lines = txt.split("\n"), fsj = j => kind === 0 && j > 0 ? Math.round(fs * 0.72) : fs, fw = j => `${kind < 2 && !(kind === 0 && j > 0) ? 700 : kind === 0 ? 500 : 600} ${fsj(j)}px ${FONT}`;
+    const w = Math.max(...lines.map((s, j) => { ctx.font = fw(j); return ctx.measureText(s).width; }));
+    const lhs = lines.map((_, j) => fsj(j) * 1.15), hh = lhs.reduce((a, b) => a + b, 0);
+    let x = P[i * 3], y0 = P[i * 3 + 1] - nodeR(i, zc) - 3 - hh;
+    if (dy) { proj(N[i][0], N[i][1] + dy, N[i][2], tmp, 6); x = tmp[6]; y0 = tmp[7] + 6; }
     const rc = [x - w / 2 - 3, y0 - 2, w + 6, hh + 4];
     if (placed.some(([px, py, pw, ph]) => rc[0] < px + pw && px < rc[0] + rc[2] && rc[1] < py + ph && py < rc[1] + rc[3])) continue;
     placed.push(rc);
     ctx.globalAlpha = al * fog(zc) * (out ? 1 - 0.75 * hl : 1);
+    let yy = y0;
     lines.forEach((s, j) => {
-      const yy = y0 + lh * (j + 1) - fs * 0.22;
-      ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,255,255,.94)"; ctx.strokeText(s, x, yy);
-      ctx.fillStyle = kind === 2 ? "#3a2f5e" : "#2a1660"; ctx.fillText(s, x, yy);
+      yy += lhs[j]; ctx.font = fw(j);
+      ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,255,255,.94)"; ctx.strokeText(s, x, yy - fsj(j) * 0.22);
+      ctx.fillStyle = kind === 2 ? "#3a2f5e" : kind === 0 && j > 0 ? "#6b6585" : "#2a1660"; ctx.fillText(s, x, yy - fsj(j) * 0.22);
     });
   }
 }
@@ -570,7 +625,8 @@ function ranges(nums) {
 const lesNums = el => G.els[el][4].map(l => G.les[l][1]);
 const lesText = el => { const n = lesNums(el); return n.length ? (n.length > 1 ? "уроки " : "урок ") + ranges(n) : ""; };
 let MODE = "all", CUR = { g: -1, s: -1, c: -1 };
-const sideOpen = () => side.classList.contains("show") && !side.classList.contains("folded");
+const sideShown = () => side.classList.contains("show") && !document.body.classList.contains("film");
+const sideOpen = () => sideShown() && !side.classList.contains("folded");
 function crumbs(parts) {
   crumbsEl.innerHTML = parts.map(([t, attr], j) => j === parts.length - 1 ? `<b>${esc(t)}</b>` : `<a ${attr}>${esc(t)}</a>`).join(" › ");
 }
@@ -644,19 +700,32 @@ function conceptHTML(i) {
 
 // плавный перелёт камеры
 let anim = null;
+let CLOCK = null;
+const NOW = () => CLOCK != null ? CLOCK : performance.now();
 function flyTo(t, dist, yaw, pitch, dur = 950) {
-  anim = { a: { t: cam.t.slice(), dist: cam.dist, yaw: cam.yaw, pitch: cam.pitch }, b: { t, dist, yaw: yaw == null ? cam.yaw : yaw, pitch: pitch == null ? cam.pitch : pitch }, t0: performance.now(), dur };
+  const by = yaw == null ? cam.yaw : yaw;
+  const ay = by + ((((cam.yaw - by + Math.PI) % TAU) + TAU) % TAU) - Math.PI; // кратчайший поворот
+  if (gfilm) dur *= 1.6;
+  anim = { a: { t: cam.t.slice(), dist: cam.dist, yaw: ay, pitch: cam.pitch }, b: { t, dist, yaw: by, pitch: pitch == null ? cam.pitch : pitch }, t0: NOW(), dur };
   dirty = true;
 }
-const faceYaw = () => Math.round(cam.yaw / TAU) * TAU;
+const faceYaw = () => 0;
 function frameSet(ids, pad = 1.12) {
   const c = [0, 1, 2].map(j => ids.reduce((s, i) => s + N[i][j], 0) / ids.length);
   let r = 0.12; for (const i of ids) r = Math.max(r, Math.hypot(N[i][0] - c[0], N[i][1] - c[1], N[i][2] - c[2]));
   return { c, d: r / Math.tan(FOV / 2) * pad };
 }
+function frameBox(pad = 1.06, ids) {
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, zm = 0;
+  for (const n of ids ? ids.map(i => N[i]) : N) { x0 = Math.min(x0, n[0]); x1 = Math.max(x1, n[0]); y0 = Math.min(y0, n[1]); y1 = Math.max(y1, n[1]); zm = Math.max(zm, Math.abs(n[2])); }
+  const vw = VWt || W, vh = VHt || H, fl = Math.min(vh, vw * 0.62) / 2 / Math.tan(FOV / 2);
+  const d = Math.max((x1 - x0) / 2 * fl / (vw / 2 - 24), (y1 - y0) / 2 * fl / (vh / 2 - 40)) * pad + zm;
+  return { c: [(x0 + x1) / 2, (y0 + y1) / 2 - 0.04, 0], d };
+}
 function setHash(push) {
   let h = "";
   if (MODE === "all") h = selFree >= 0 ? `#c=${selFree}` : "";
+  else if (CUR.g < 0) h = `#p=${CUR.p === "Физика" ? "physics" : "history"}`;
   else { h = `#g=${GR[CUR.g].key}`; if (CUR.c >= 0) h += `&c=${CUR.c}`; else if (CUR.s >= 0) h += `&s=${CUR.s}`; }
   const url = location.pathname + location.search + h;
   if (url === location.pathname + location.search + location.hash) return;
@@ -665,7 +734,7 @@ function setHash(push) {
 function setModeUI() {
   document.body.classList.toggle("grade", MODE === "grade");
   document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", b.dataset.m === MODE));
-  document.querySelectorAll("#chips button").forEach(b => { const on = MODE === "grade" && +b.dataset.g === CUR.g; b.classList.toggle("on", on);
+  document.querySelectorAll("#chips button").forEach(b => { const on = MODE === "grade" && (b.dataset.p ? CUR.g < 0 && CUR.p === b.dataset.p : +b.dataset.g === CUR.g); b.classList.toggle("on", on);
     if (on) { const ch = $("chips"), r = b.getBoundingClientRect(), cr = ch.getBoundingClientRect(); if (r.left < cr.left || r.right > cr.right) ch.scrollLeft += r.left - cr.left - (cr.width - r.width) / 2; } });
   layoutChrome();
 }
@@ -684,9 +753,30 @@ function goAll(c = -1, o = {}) {
   else { hideSide(); if (o.fly) flyTo([0, 0, 0], 3.15, 0, 0.02); }
   setModeUI(); setHash(o.push !== false); dirty = true;
 }
+const subjCrumb = subj => [subj, `data-p="${subj}"`];
+function subjectHTML(subj) {
+  const st = subjStats(subj), gks = st.gks, mx = Math.max(...gks.map(k => GR[k].nc));
+  let h = `<h2>${esc(subj)}, ${GR[gks[0]].g}–${GR[gks[gks.length - 1]].g} классы</h2><div class="stat">${hrs(st.hours)} по программе · ${num(st.nc, "понятие", "понятия", "понятий")} · ${num(st.inner, "связь", "связи", "связей")} внутри классов · ${num(st.cross, "связь", "связи", "связей")} между классами</div>`;
+  h += `<button class="act" data-film="1">▶ Фильм по классам</button><h3>Классы</h3>`;
+  gks.forEach((k, j) => {
+    const g = GR[k], ns = gradeSecs[k].filter(s => SEC[s][3] < 0).length;
+    h += `<button class="sec" data-g="${k}"><i style="background:#3c218c"></i><b>${g.g} класс</b><span class="m">${hrs(g.hours)} · ${num(ns, "раздел", "раздела", "разделов")} · ${num(g.nc, "новое понятие", "новых понятия", "новых понятий")}${j ? ` · ${num(st.back[j], "связь", "связи", "связей")} с прошлыми классами` : ""}</span><div class="bar"><div style="width:${g.nc / mx * 100}%;background:#7154c6"></div></div></button>`;
+  });
+  h += `<div class="m" style="font-size:12px;margin-top:10px">На карте классы идут слева направо. Линии между облаками — связи понятий разных классов, например «нужно знать раньше». Нажмите на класс здесь или на карте, чтобы открыть его разделы и понятия.</div>`;
+  return h;
+}
+function goSubject(subj, o = {}) {
+  MODE = "grade"; CUR = { g: -1, s: -1, c: -1, p: subj }; FOCUS = null; selFree = -1;
+  showSide(subjectHTML(subj), [[subj]], false);
+  const sc = buildSubject(subj), fresh = SC !== sc;
+  if (fresh) { useScene(sc); cam = { t: [0, 0, 0], yaw: -0.25, pitch: 0.3, dist: 14 }; }
+  try { localStorage.setItem("kp3d_p", subj); } catch (e) {}
+  if (fresh || o.fly !== false) { const f = frameBox(); flyTo(f.c, f.d, fresh ? 0.06 : faceYaw() + 0.06, 0.1, fresh ? 1300 : 950); }
+  setModeUI(); setHash(o.push !== false); dirty = true;
+}
 function goGrade(gk, o = {}) {
   MODE = "grade"; const fresh = enterGrade(gk); CUR = { g: gk, s: -1, c: -1 }; FOCUS = null; selFree = -1;
-  showSide(gradeHTML(gk), [[GR[gk].subj], [GR[gk].g + " класс"]], false);
+  showSide(gradeHTML(gk), [subjCrumb(GR[gk].subj), [GR[gk].g + " класс"]], false);
   if (fresh || o.fly !== false) { const f = frameSet(N.map((_, i) => i), 0.86); flyTo([f.c[0], f.c[1], 0], f.d, fresh ? 0.12 : faceYaw() + 0.12, 0.08, fresh ? 1300 : 950); }
   setModeUI(); setHash(o.push !== false); dirty = true;
 }
@@ -694,7 +784,7 @@ function goSection(k, o = {}) {
   const gk = SEC[k][4]; MODE = "grade"; const fresh = enterGrade(gk); CUR = { g: gk, s: k, c: -1 }; selFree = -1;
   const ids = subtree(k).map(s => SC.locS.get(s)).concat(secConcepts(k).map(i => SC.loc.get(i)));
   FOCUS = new Set(ids);
-  showSide(sectionHTML(k), [[GR[gk].subj], ...gradeCrumb(gk), ...secCrumbs(k)], false);
+  showSide(sectionHTML(k), [subjCrumb(GR[gk].subj), ...gradeCrumb(gk), ...secCrumbs(k)], false);
   const f = frameSet(ids); flyTo(f.c, f.d, (fresh ? 0 : faceYaw()) + 0.1, 0.1, fresh ? 1300 : 950);
   setModeUI(); setHash(o.push !== false); dirty = true;
 }
@@ -703,7 +793,7 @@ function goConcept(i, o = {}) {
   if (gk < 0) return goAll(i, o);
   MODE = "grade"; const fresh = enterGrade(gk); CUR = { g: gk, s: CG[i][1], c: i };
   FOCUS = null; selFree = SC.loc.get(i); for (const k in labCache) if (k[0] === "f") delete labCache[k];
-  showSide(conceptHTML(i), [[GR[gk].subj], ...gradeCrumb(gk), ...secCrumbs(CG[i][1]), [D.names[i]]], false);
+  showSide(conceptHTML(i), [subjCrumb(GR[gk].subj), ...gradeCrumb(gk), ...secCrumbs(CG[i][1]), [D.names[i]]], false);
   if (fresh || o.fly !== false) { const f = foc(selFree); flyTo(f.c, Math.max(f.d, 0.5), (fresh ? 0 : faceYaw()) + 0.1, 0.1, fresh ? 1300 : 950); }
   setModeUI(); setHash(o.push !== false); dirty = true;
 }
@@ -711,20 +801,25 @@ function goUp() {
   if (MODE === "all") { if (selFree >= 0) goAll(-1); return; }
   if (CUR.c >= 0) return goSection(CUR.s);
   if (CUR.s >= 0) return SEC[CUR.s][3] >= 0 ? goSection(SEC[CUR.s][3]) : goGrade(CUR.g);
+  if (CUR.g >= 0) return goSubject(GR[CUR.g].subj);
 }
 function applyHash(push) {
   const p = new URLSearchParams(location.hash.slice(1));
   const gk = GR.findIndex(g => g.key === p.get("g"));
   const c = p.has("c") ? +p.get("c") : -1, s = p.has("s") ? +p.get("s") : -1;
   const o = { push: false };
-  if (gk >= 0) { if (c >= 0 && CG[c] && CG[c][0] === gk) goConcept(c, o); else if (s >= 0 && SEC[s] && SEC[s][4] === gk) goSection(s, o); else goGrade(gk, o); }
+  const pp = p.get("p");
+  if (pp === "history" || pp === "physics") goSubject(pp === "physics" ? "Физика" : "История", o);
+  else if (gk >= 0) { if (c >= 0 && CG[c] && CG[c][0] === gk) goConcept(c, o); else if (s >= 0 && SEC[s] && SEC[s][4] === gk) goSection(s, o); else goGrade(gk, o); }
   else if (c >= 0 && c < D.names.length) goAll(c, o);
   else goAll(-1, { push: false, fly: MODE !== "all" });
 }
 addEventListener("popstate", () => applyHash(false));
 side.addEventListener("click", e => {
-  const a = e.target.closest("[data-g],[data-s],[data-c],[data-all],[data-open],[data-home]"); if (!a) return;
-  if (a.dataset.home) goAll(-1, { fly: true });
+  const a = e.target.closest("[data-g],[data-s],[data-c],[data-all],[data-open],[data-home],[data-p],[data-film]"); if (!a) return;
+  if (a.dataset.film) return startFilm();
+  if (a.dataset.p) goSubject(a.dataset.p);
+  else if (a.dataset.home) goAll(-1, { fly: true });
   else if (a.dataset.all) goAll(+a.dataset.all);
   else if (a.dataset.open) goConcept(+a.dataset.open);
   else if (a.dataset.c) { if (MODE === "all") goAll(+a.dataset.c); else goConcept(+a.dataset.c); }
@@ -737,15 +832,15 @@ $("sideFold").onclick = () => { const f = side.classList.toggle("folded"); $("si
 (() => {
   let h = "";
   for (const subj of ["История", "Физика"]) {
-    h += `<div class="crow"><span>${subj}</span>`;
+    h += `<div class="crow"><button class="sb" data-p="${subj}" title="${subj}: все классы слева направо">${subj}</button>`;
     GR.forEach((g, k) => { if (g.subj === subj) h += `<button data-g="${k}" title="${esc(subj)}, ${g.g} класс">${g.g}</button>`; });
     h += `</div>`;
   }
   $("chips").innerHTML = h;
-  $("chips").addEventListener("click", e => { const b = e.target.closest("[data-g]"); if (b) goGrade(+b.dataset.g); });
+  $("chips").addEventListener("click", e => { const b = e.target.closest("[data-g],[data-p]"); if (!b) return; if (b.dataset.p) goSubject(b.dataset.p); else goGrade(+b.dataset.g); });
   document.querySelectorAll(".seg button").forEach(b => b.onclick = () => {
     if (b.dataset.m === "all") { if (MODE !== "all") goAll(-1, { fly: true }); }
-    else if (MODE !== "grade") { let g = 0; try { g = +(localStorage.getItem("kp3d_g") || 0) || 0; } catch (e) {} goGrade(Math.min(GR.length - 1, g)); }
+    else if (MODE !== "grade") { let p = "История"; try { p = localStorage.getItem("kp3d_p") || p; } catch (e) {} goSubject(SUBJS.includes(p) ? p : "История"); }
   });
 })();
 
@@ -769,17 +864,19 @@ function layoutChrome(instant) {
     const logoBottom = big ? Math.max(12, H * 0.035) + Math.max(34, Math.min(UH * 0.075, 64)) + 10 : 12;
     side.style.top = Math.max(logoBottom, (mr.right > W - 380 ? mr.bottom + 8 : 12)) + "px";
   } else side.style.top = "";
-  LOGO_AT = big ? null : narrow && side.classList.contains("show") ? { where: "tr", y: mr.bottom + 8 } : { where: "bl" };
-  if (!big && !narrow && side.classList.contains("show")) LOGO_AT = { where: "bl" };
+  LOGO_AT = big ? null : narrow && sideShown() ? { where: "tr", y: mr.bottom + 8 } : { where: "bl" };
+  if (!big && !narrow && sideShown()) LOGO_AT = { where: "bl" };
+  if (document.body.classList.contains("film")) LOGO_AT = null;
   // видимая область карты
   VWt = W; VHt = H;
-  if (side.classList.contains("show")) {
+  if (sideShown()) {
     const r = side.getBoundingClientRect();
     if (narrow) VHt = Math.max(H * 0.45, r.top - 4); else VWt = Math.max(W * 0.45, r.left - 6);
   }
   if (instant || !VW || VW === 1) { VW = VWt; VH = VHt; }
   VXt = VWt / 2; VYt = VHt / 2; if (instant || !VX) { VX = VXt; VY = VYt; }
-  const zb = $("zoom"); zb.style.bottom = (narrow && side.classList.contains("show") ? H - VHt + 8 : 12) + "px";
+  const zb = $("zoom"); zb.style.bottom = (narrow && sideShown() ? H - VHt + 8 : 12) + "px";
+  zb.style.right = (!narrow && sideShown() ? W - side.getBoundingClientRect().left + 10 : 12) + "px";
   dirty = true;
 }
 window.__layout = layoutChrome;
@@ -789,7 +886,11 @@ window.__frame = t => { VX = W / 2; VY = H / 2; VW = W; VH = H; frame(t, true); 
 window.__TOTAL = TOTAL;
 let playing = false, t0 = 0;
 let dirty = true;
-function loop(now) {
+function loop(now) { tick(CLOCK != null ? CLOCK : now); requestAnimationFrame(loop); }
+let lastT = 0;
+function tick(now) {
+  const dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000)); lastT = now;
+  if (gfilm) filmStep(now, dt);
   // плавное смещение области карты при открытии панели
   const k = 0.18; let mv = false;
   for (const [a, b] of [["VX", VXt], ["VY", VYt], ["VW", VWt], ["VH", VHt]]) {
@@ -805,21 +906,91 @@ function loop(now) {
   }
   if (playing) { const t = (now - t0) / 1000; if (t >= TOTAL) { setPlay(false); cam = camAt(TOTAL); dirty = true; } else frame(Math.min(t, TOTAL), true); }
   if (!playing && dirty) { dirty = false; frame(0, false); }
-  requestAnimationFrame(loop);
 }
 const btn = id => document.getElementById(id);
 function setPlay(v) {
+  if (v && gfilm) stopFilm();
   if (v && MODE !== "all") goAll(-1);
   if (v) { selFree = -1; hideSide(); VX = W / 2; VY = H / 2; VW = W; VH = H; }
-  playing = v; dirty = true; anim = null; btn("play").classList.toggle("on", v); btn("play").textContent = v ? "■ Стоп" : "▶ Фильм"; if (v) t0 = performance.now();
+  playing = v; dirty = true; anim = null; document.body.classList.toggle("film", v); layoutChrome(); playBtn(); if (v) t0 = performance.now();
 }
-btn("play").onclick = () => setPlay(!playing);
+function playBtn() { const on = playing || !!gfilm; btn("play").classList.toggle("on", on); btn("play").textContent = on ? "■ Стоп" : "▶ Фильм"; }
+function togglePlay() { if (playing) setPlay(false); else if (gfilm) stopFilm(); else if (MODE === "grade") startFilm(); else setPlay(true); }
+btn("play").onclick = togglePlay;
+
+// ---------- фильм по классам ----------
+var gfilm = null;
+const GTOTAL = 66;
+function gradeCap(gk) { const g = GR[gk], ns = gradeSecs[gk].filter(s => SEC[s][3] < 0).length; return [`${g.subj}, ${g.g} класс`, `${hrs(g.hours)} по программе · ${num(ns, "раздел", "раздела", "разделов")} · ${num(g.nc, "новое понятие", "новых понятия", "новых понятий")}`]; }
+function secCap(k) { const s = SEC[k]; return [`Раздел «${s[0]}»`, `${hrs(s[1])} · ${pct(s[2])} учебного времени класса · ${num(secConcepts(k).length, "понятие", "понятия", "понятий")}`]; }
+function conCap(i) { const gk = CG[i][0]; let a = 0, b = 0; GADJ[i].forEach(k => { const [x, y] = D.edges[k], o = x === i ? y : x; if (CG[o][0] === gk) a++; else b++; });
+  return [`Связи понятия «${D.names[i]}»`, `${num(a, "связь", "связи", "связей")} в своём классе` + (b ? ` и ${num(b, "связь", "связи", "связей")} с другими классами` : "")]; }
+function crossCap(i) { const gk = CG[i][0], gs = new Set(); GADJ[i].forEach(k => { const [x, y] = D.edges[k], o = x === i ? y : x; if (CG[o][0] >= 0 && CG[o][0] !== gk) gs.add(GR[CG[o][0]].g); });
+  return [`«${D.names[i]}» и другие классы`, `связи тянутся из ${GR[gk].g} класса в ${[...gs].sort((a, b) => a - b).join(", ")} класс`]; }
+function subjCap(subj) { const st = subjStats(subj), g = st.gks; return [`${subj}, ${GR[g[0]].g}–${GR[g[g.length - 1]].g} классы`, `${num(st.nc, "понятие", "понятия", "понятий")} · ${num(st.cross, "связь", "связи", "связей")} между классами`]; }
+function clusterIds(gk) { const ids = []; for (let i = 0; i < nN; i++) { const kd = SC.KIND[i], r = SC.REF[i]; if ((kd === 0 && r === gk) || (kd === 1 && SEC[r][4] === gk) || (kd === 2 && CG[r][0] === gk)) ids.push(i); } return ids; }
+function flyCluster(key, dur) { const gk = GR.findIndex(g => g.key === key), f = frameSet(clusterIds(gk), 1.0); flyTo(f.c, f.d, 0.1, 0.12, dur); }
+function filmSteps() {
+  const gkey = k => GR.findIndex(g => g.key === k), sec = (k, n) => SEC.findIndex(s => GR[s[4]].key === k && s[0] === n), con = n => D.names.indexOf(n);
+  const F = { push: false };
+  const h5 = gkey("history-5"), p9 = gkey("physics-9"), sV = sec("history-5", "Древний Восток"), sM = sec("physics-9", "Механические явления");
+  const cE = con("Древний Египет"), cU = con("Ускорение"), cP = con("Проекция ускорения");
+  return [
+    [0, () => goSubject("История", F), null],
+    [4.4, null, subjCap("История")],
+    [7.0, () => flyCluster("history-5", 1400), null],
+    [9.6, () => flyCluster("history-11", 3000), ["Классы идут слева направо", "линии между облаками — связи понятий разных классов"]],
+    [15.0, () => goGrade(h5, F), gradeCap(h5)],
+    [19.5, () => goSection(sV, F), secCap(sV)],
+    [24.5, () => goConcept(cE, F), conCap(cE)],
+    [31.0, () => goSubject("Физика", F), subjCap("Физика")],
+    [36.0, () => goGrade(p9, F), gradeCap(p9)],
+    [40.5, () => goSection(sM, F), secCap(sM)],
+    [45.5, () => goConcept(cU, F), conCap(cU)],
+    [51.5, () => { goSubject("Физика", F); selFree = SC.loc.get(cU); for (const k in labCache) if (k[0] === "f") delete labCache[k]; const ids = [selFree]; adj[selFree].forEach(k => ids.push(E[k][0], E[k][1])); const f = frameBox(1.08, ids); flyTo(f.c, f.d, 0.06, 0.1, 1400); }, crossCap(cU)],
+    [57.5, () => goSubject("Физика", F), null],
+  ];
+}
+function startFilm() {
+  if (playing) setPlay(false);
+  gfilm = { f0: NOW(), i: 0, steps: filmSteps(), caps: [], ft: 0 };
+  gfilm.caps = gfilm.steps.filter(s => s[2]).map(s => [s[0], s[2]]);
+  document.body.classList.add("film"); tip.style.display = "none"; layoutChrome(); playBtn(); dirty = true;
+}
+function stopFilm() {
+  if (!gfilm) return; gfilm = null; document.body.classList.remove("film"); layoutChrome(); playBtn(); setHash(false); dirty = true;
+}
+function filmStep(now, dt) {
+  const ft = gfilm.ft = (now - gfilm.f0) / 1000;
+  while (gfilm && gfilm.i < gfilm.steps.length && gfilm.steps[gfilm.i][0] <= ft) { const fn = gfilm.steps[gfilm.i][1]; gfilm.i++; if (fn) fn(); }
+  if (!gfilm) return;
+  if (!anim) cam.yaw += dt * 0.035; // лёгкое вращение между перелётами
+  if (ft >= GTOTAL) { stopFilm(); return; }
+  dirty = true;
+}
+function filmOverlay() {
+  const ft = gfilm.ft, caps = gfilm.caps;
+  title("Карта понятий по классам", "история 5–11 классов, физика 7–11 классов", win(ft, 0.6, 4.3, 0.8), 0.47);
+  title("Карта понятий по классам", "", win(ft, 59, GTOTAL + 0.1, 1.0), 0.13);
+  for (let j = 0; j < caps.length; j++) {
+    const a = caps[j][0], b = j + 1 < caps.length ? caps[j + 1][0] : 57.5;
+    const al = win(ft, a + 0.3, b, 0.6); if (al <= 0) continue;
+    const [head, sub] = caps[j][1], x = Math.max(16, W * 0.045), y = H * (W < 760 ? 0.9 : 0.86);
+    const fh = Math.max(18, Math.round(UH * 0.034)), fsb = Math.max(13, Math.round(UH * 0.022));
+    ctx.globalAlpha = al; ctx.textAlign = "left"; ctx.lineJoin = "round";
+    ctx.font = `700 ${fh}px ${FONT}`; ctx.lineWidth = 8; ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.strokeText(head, x, y); ctx.fillStyle = "#2a1660"; ctx.fillText(head, x, y);
+    if (sub) { ctx.font = `500 ${fsb}px ${FONT}`; ctx.lineWidth = 6; ctx.strokeText(sub, x, y + fh * 1.1); ctx.fillStyle = "#4a4560"; ctx.fillText(sub, x, y + fh * 1.1); }
+  }
+  ctx.globalAlpha = 1;
+}
+// для записи видео: window.__gfilm.at(t) — кадр фильма по классам в момент t (кадры по порядку)
+window.__gfilm = { total: GTOTAL, start() { CLOCK = 0; lastT = 0; startFilm(); }, at(t) { CLOCK = t * 1000; tick(CLOCK); if (!dirty) frame(0, false); } };
 btn("lab").onclick = () => { dirty = true; showLab = !showLab; btn("lab").classList.toggle("on", showLab); };
-btn("reset").onclick = () => { setPlay(false); if (MODE === "grade") goGrade(CUR.g); else goAll(-1, { fly: true }); };
+btn("reset").onclick = () => { setPlay(false); stopFilm(); if (MODE === "grade") goSubject(CUR.g >= 0 ? GR[CUR.g].subj : CUR.p); else goAll(-1, { fly: true }); };
 addEventListener("keydown", e => {
   if (e.target.closest && e.target.closest("input,textarea")) return;
   if ("hHрР".includes(e.key)) document.body.classList.toggle("clean");
-  if (e.key === " ") { e.preventDefault(); setPlay(!playing); }
+  if (e.key === " ") { e.preventDefault(); togglePlay(); }
   if (e.key === "Escape") goUp();
 });
 let drag = false, pan = false, lx = 0, ly = 0, moved = 0;
@@ -834,7 +1005,7 @@ function infoHTML(i) {
 function tipHTML(i) {
   if (SC === GEN) return infoHTML(i).replace('class="t"', "") + `<br><span class="m">Связей:</span> ${adj[i].length}`;
   const kd = SC.KIND[i], r = SC.REF[i];
-  if (kd === 0) return `<b>${esc(gradeName(SC.gk))}</b>${hrs(GR[SC.gk].hours)} · ${num(GR[SC.gk].nc, "понятие", "понятия", "понятий")}`;
+  if (kd === 0) return `<b>${esc(gradeName(r))}</b>${hrs(GR[r].hours)} · ${num(GR[r].nc, "понятие", "понятия", "понятий")}${SC.subj ? `<br><span class="m">Нажмите, чтобы открыть класс</span>` : ""}`;
   if (kd === 1) return `<b>${esc(SEC[r][0])}</b>${hrs(SEC[r][1])} · ${num(secConcepts(r).length, "понятие", "понятия", "понятий")}<br><span class="m">Нажмите, чтобы открыть раздел</span>`;
   return `<b>${esc(D.names[r])}</b>${esc(CT(TOP[r][4]))}<br><span class="m">Раздел:</span> ${esc(SEC[CG[r][1]][0])}<br><span class="m">Связей в классе:</span> ${adj[i].length}, <span class="m">всего:</span> ${GADJ[r].length}`;
 }
@@ -852,13 +1023,13 @@ function tapNode(i) {
   if (SC === GEN) { if (i >= 0) goAll(i, { fly: false }); else if (selFree >= 0) goAll(-1); return; }
   if (i < 0) { if (CUR.c >= 0) goSection(CUR.s); return; }
   const kd = SC.KIND[i], r = SC.REF[i];
-  if (kd === 0) goGrade(SC.gk); else if (kd === 1) goSection(r); else goConcept(r, { fly: false });
+  if (kd === 0) goGrade(r); else if (kd === 1) goSection(r); else goConcept(r, { fly: false });
 }
 const midDist = () => { const p = [...ptrs.values()]; return { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1 }; };
 function panBy(dx, dy) { const s = cam.dist / FL; cam.t = [cam.t[0] - (dx * R[0] - dy * U[0]) * s, cam.t[1] - (dx * R[1] - dy * U[1]) * s, cam.t[2] - (dx * R[2] - dy * U[2]) * s]; }
-const clampD = d => Math.max(0.12, Math.min(8, d));
+const clampD = d => Math.max(0.12, Math.min(SC && SC.subj ? 16 : 8, d));
 cv.addEventListener("pointerdown", e => {
-  if (playing) setPlay(false); anim = null;
+  if (playing) setPlay(false); if (gfilm) stopFilm(); anim = null;
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId); cv.classList.add("drag");
   if (ptrs.size === 1) { drag = true; pan = e.shiftKey; moved = 0; lx = e.clientX; ly = e.clientY; }
   else if (ptrs.size === 2) { const m = midDist(); pinch = { d0: m.d, dist0: cam.dist, mx: m.x, my: m.y }; moved = 999; }
@@ -898,7 +1069,7 @@ window.__dirty = () => { dirty = true; };
   const ui = document.getElementById("ui"), head = document.getElementById("uiHead"), fold = document.getElementById("fold");
   const save = () => { try { localStorage.setItem("kp3d_ui2", JSON.stringify({ l: ui.style.left, t: ui.style.top, f: ui.classList.contains("folded"), m: ui.dataset.moved || "" })); } catch (e) {} };
   let s0 = null; try { s0 = JSON.parse(localStorage.getItem("kp3d_ui2") || "null"); } catch (e) {}
-  if (!s0 && innerWidth < 760) { ui.classList.add("folded"); fold.textContent = "+"; }
+  if (!s0 && (innerWidth < 760 || innerHeight < 500)) { ui.classList.add("folded"); fold.textContent = "+"; }
   try { const s = s0; if (s) { if (s.m && s.l) { ui.style.left = s.l; ui.style.top = s.t; ui.dataset.moved = "1"; } if (s.f) { ui.classList.add("folded"); fold.textContent = "+"; } } } catch (e) {}
   fold.onclick = ev => { ev.stopPropagation(); dirty = true; const f = ui.classList.toggle("folded"); fold.textContent = f ? "+" : "–"; fold.title = f ? "Развернуть" : "Свернуть"; save(); layoutChrome(); };
   let dx = 0, dy = 0, on = false;
@@ -911,7 +1082,7 @@ window.__dirty = () => { dirty = true; };
   head.addEventListener("pointerup", () => { if (on) { on = false; save(); } });
   head.addEventListener("dblclick", () => fold.click());
   const keepIn = () => { const r = ui.getBoundingClientRect(); if (ui.style.left) { ui.style.left = Math.max(0, Math.min(innerWidth - r.width, r.left)) + "px"; ui.style.top = Math.max(0, Math.min(innerHeight - r.height, r.top)) + "px"; } };
-  addEventListener("resize", () => setTimeout(() => { keepIn(); layoutChrome(); }, 300));
+  addEventListener("resize", () => setTimeout(() => { keepIn(); layoutChrome(); if (SC.subj && CUR.g < 0 && subjCols(SC.N && subjGrades(SC.subj).length) !== SC.cols) goSubject(SC.subj, { push: false }); }, 450));
 })();
 if (RENDER) { document.body.classList.add("clean"); VX = W / 2; VY = H / 2; VW = W; VH = H; frame(0, true); }
 else {
